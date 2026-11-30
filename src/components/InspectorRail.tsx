@@ -20,6 +20,7 @@ type MobileTabId = 'text' | 'style' | 'format';
 interface InspectorRailProps {
   config: WatermarkConfig;
   hasImage: boolean;
+  isCropping: boolean;
   exportFormat: ExportFormat;
   exportQuality: number;
   onChangeConfig: (patch: Partial<WatermarkConfig>) => void;
@@ -44,6 +45,7 @@ const MOBILE_TABS: readonly { id: MobileTabId; label: string }[] = [
 export function InspectorRail({
   config,
   hasImage,
+  isCropping,
   exportFormat,
   exportQuality,
   onChangeConfig,
@@ -70,7 +72,9 @@ export function InspectorRail({
   return (
     <aside
       aria-label="Watermark controls"
-      className={`flex w-full shrink-0 flex-col bg-white md:h-full md:min-h-0 md:w-[336px] md:flex-none md:border-l md:border-zinc-200 lg:w-[368px] ${
+      className={`${
+        isCropping ? 'hidden md:flex' : 'flex'
+      } w-full shrink-0 flex-col bg-white md:h-full md:min-h-0 md:w-[336px] md:flex-none md:border-l md:border-zinc-200 lg:w-[368px] ${
         hasImage ? 'min-h-0 flex-1' : 'border-t border-zinc-200 md:border-t-0'
       }`}
     >
@@ -108,7 +112,7 @@ export function InspectorRail({
       >
         {/* Text & purpose presets */}
         <div
-          className={`space-y-2.5 p-3.5 sm:px-4 ${
+          className={`space-y-2.5 p-3 md:p-3.5 md:px-4 ${
             mobileTab === 'text' ? 'block' : 'hidden md:block'
           }`}
         >
@@ -126,7 +130,7 @@ export function InspectorRail({
                 onChange={(event) =>
                   onChangeConfig({ includeDate: event.target.checked })
                 }
-                className="h-3.5 w-3.5 rounded border-zinc-300 accent-zinc-900"
+                className="h-4 w-4 rounded border-zinc-300 accent-zinc-900 md:h-3.5 md:w-3.5"
               />
               <span>Add today&apos;s date</span>
             </label>
@@ -141,7 +145,7 @@ export function InspectorRail({
               maxLength={80}
               placeholder="e.g. FOR BANK VERIFICATION ONLY"
               onChange={(event) => onChangeConfig({ text: event.target.value })}
-              className={`w-full rounded-lg border border-zinc-300 bg-white py-2 pl-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 ${
+              className={`w-full rounded-lg border border-zinc-300 bg-white py-2.5 pl-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 md:py-2 ${
                 config.text ? 'pr-9' : 'pr-3'
               }`}
             />
@@ -152,41 +156,46 @@ export function InspectorRail({
                 onClick={handleClearText}
                 aria-label="Clear watermark text"
                 title="Clear watermark text"
-                className="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
+                className="absolute top-1/2 right-2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 md:h-6 md:w-6"
               >
                 <HugeiconsIcon icon={Cancel01Icon} size={14} strokeWidth={1.85} />
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            {PURPOSE_PRESETS.map((preset) => {
-              const isActive = config.text === preset.text;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => onChangeConfig({ text: preset.text })}
-                  className={`rounded-md border px-2 py-1 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 ${
-                    isActive
-                      ? 'border-zinc-900 bg-zinc-900 text-white'
-                      : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100'
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              );
-            })}
+          <div className="space-y-1.5">
+            <span className="block text-xs font-medium text-zinc-700 md:hidden">
+              Quick purpose
+            </span>
+            <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:gap-1.5">
+              {PURPOSE_PRESETS.map((preset) => {
+                const isActive = config.text === preset.text;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => onChangeConfig({ text: preset.text })}
+                    className={`rounded-lg border px-2.5 py-2 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 md:rounded-md md:px-2 md:py-1 ${
+                      isActive
+                        ? 'border-zinc-900 bg-zinc-900 text-white'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
         {/* Style presets, typography, pattern & sliders */}
         <div
-          className={`space-y-3 p-3.5 sm:px-4 ${
+          className={`space-y-2 p-2.5 md:space-y-3 md:p-3.5 md:px-4 ${
             mobileTab === 'style' ? 'block' : 'hidden md:block'
           }`}
         >
-          <div className="flex items-center justify-between">
+          <div className="hidden items-center justify-between md:flex">
             <h2 className="text-xs font-semibold tracking-wide text-zinc-900 uppercase">
               Style &amp; Layout
             </h2>
@@ -202,9 +211,19 @@ export function InspectorRail({
 
           {/* One-click layout presets */}
           <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-zinc-700">
-              Quick presets
-            </span>
+            <div className="flex items-center justify-between">
+              <span className="block text-xs font-medium text-zinc-700">
+                Quick presets
+              </span>
+              <button
+                type="button"
+                onClick={onResetStyle}
+                className="inline-flex items-center gap-1 text-xs font-medium text-zinc-600 transition hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 md:hidden"
+              >
+                <HugeiconsIcon icon={Refresh01Icon} size={12} strokeWidth={1.75} />
+                <span>Reset</span>
+              </button>
+            </div>
             <div className="grid grid-cols-3 gap-1.5">
               {STYLE_PRESETS.map((preset) => {
                 const active = activeStylePreset?.id === preset.id;
@@ -228,8 +247,8 @@ export function InspectorRail({
           </div>
 
           {/* Font & Pattern row */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-1">
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-1 md:gap-3">
+            <div className="space-y-1">
               <label
                 htmlFor="watermark-font"
                 className="block text-xs font-medium text-zinc-700"
@@ -252,7 +271,7 @@ export function InspectorRail({
               </select>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <span className="block text-xs font-medium text-zinc-700">Pattern</span>
               <div className="grid grid-cols-3 gap-1 rounded-lg border border-zinc-200 bg-zinc-100 p-1">
                 {PATTERN_OPTIONS.map((pattern) => {
@@ -277,9 +296,9 @@ export function InspectorRail({
           </div>
 
           {/* Ink style */}
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <span className="block text-xs font-medium text-zinc-700">Ink</span>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-4 gap-1.5 md:grid-cols-2 md:gap-2">
               {INK_OPTIONS.map((ink) => {
                 const active = config.ink === ink.id;
                 return (
@@ -287,7 +306,7 @@ export function InspectorRail({
                     key={ink.id}
                     type="button"
                     onClick={() => onChangeConfig({ ink: ink.id })}
-                    className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 ${
+                    className={`flex items-center justify-center gap-1.5 rounded-lg border px-1.5 py-1.5 text-[11px] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 md:gap-2 md:px-3 md:py-2 md:text-xs ${
                       active
                         ? 'border-zinc-900 bg-zinc-900 text-white'
                         : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
@@ -297,7 +316,7 @@ export function InspectorRail({
                       className={`h-2.5 w-2.5 shrink-0 rounded-full ${ink.swatchClass}`}
                       aria-hidden="true"
                     />
-                    <span>{ink.label}</span>
+                    <span className="truncate">{ink.label}</span>
                   </button>
                 );
               })}
@@ -305,7 +324,7 @@ export function InspectorRail({
           </div>
 
           {/* 2x2 Slider grid */}
-          <div className="grid grid-cols-2 gap-x-4 gap-y-3 pt-0.5">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2 pt-0.5 md:gap-y-3">
             <SliderRow
               id="slider-size"
               label="Font size"
@@ -355,7 +374,7 @@ export function InspectorRail({
 
         {/* Export format & quality */}
         <div
-          className={`space-y-3 p-3.5 sm:px-4 ${
+          className={`space-y-2.5 p-3 md:space-y-3 md:p-3.5 md:px-4 ${
             mobileTab === 'format' ? 'block' : 'hidden md:block'
           }`}
         >
@@ -376,7 +395,7 @@ export function InspectorRail({
                   key={fmt.id}
                   type="button"
                   onClick={() => onFormatChange(fmt.id)}
-                  className={`rounded-md py-1 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 ${
+                  className={`rounded-md py-1.5 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 md:py-1 ${
                     active
                       ? 'bg-white text-zinc-900 shadow-xs'
                       : 'text-zinc-600 hover:text-zinc-900'
@@ -389,16 +408,25 @@ export function InspectorRail({
           </div>
 
           {activeFormatMeta.lossy ? (
-            <SliderRow
-              id="slider-quality"
-              label="Quality"
-              valueText={`${exportQuality}%`}
-              min={60}
-              max={100}
-              step={1}
-              value={exportQuality}
-              onChange={onQualityChange}
-            />
+            <div className="space-y-2">
+              <SliderRow
+                id="slider-quality"
+                label="Quality"
+                valueText={`${exportQuality}%`}
+                min={60}
+                max={100}
+                step={1}
+                value={exportQuality}
+                onChange={onQualityChange}
+              />
+              <div className="flex items-center justify-between text-[11px] text-zinc-500 md:hidden">
+                <span>Smaller file</span>
+                <span>Max quality</span>
+              </div>
+              <p className="text-xs text-zinc-500 md:hidden">
+                Camera EXIF and GPS tags are stripped automatically on export.
+              </p>
+            </div>
           ) : (
             <p className="text-xs text-zinc-500">
               Lossless PNG preserves crisp edges with zero metadata.

@@ -75,6 +75,22 @@ input[type="range"].studio-slider::-moz-range-thumb {
   transition: transform 150ms ease;
 }
 
+@media (pointer: coarse) {
+  input[type="range"].studio-slider {
+    height: 6px;
+  }
+
+  input[type="range"].studio-slider::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+  }
+
+  input[type="range"].studio-slider::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+  }
+}
+
 /* Subtle dot-grid mat for the light workspace stage */
 .canvas-mat {
   background-color: #f1f2f4;

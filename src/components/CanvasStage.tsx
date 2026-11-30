@@ -141,6 +141,37 @@ export function CanvasStage({
     }
   };
 
+  const handleComparePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic pointer events may not support pointer capture.
+    }
+    onCompareChange(true);
+  };
+
+  const handleComparePointerEnd = (event: PointerEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    try {
+      if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      // Ignore if pointer capture is already released.
+    }
+    onCompareChange(false);
+  };
+
+  const handleComparePointerLeave = (event: PointerEvent<HTMLButtonElement>) => {
+    try {
+      if (event.currentTarget.hasPointerCapture?.(event.pointerId)) return;
+    } catch {
+      // Ignore unsupported hasPointerCapture.
+    }
+    onCompareChange(false);
+  };
+
   const dims = image
     ? getEffectiveDimensions(image.width, image.height, image.rotation, image.crop)
     : null;
@@ -160,8 +191,8 @@ export function CanvasStage({
   const showSplitOverlay = isSplitCompare && !isComparingOriginal && !isCropping;
 
   const canvasMaxHeightClass = isCropping
-    ? 'max-h-[clamp(160px,36dvh,280px)] md:max-h-[calc(100dvh-235px)]'
-    : 'max-h-[clamp(132px,26dvh,208px)] md:max-h-[calc(100dvh-235px)]';
+    ? 'max-h-[calc(100dvh-215px)] md:max-h-[calc(100dvh-265px)]'
+    : 'max-h-[clamp(134px,23.5dvh,192px)] md:max-h-[calc(100dvh-265px)]';
 
   return (
     <section
@@ -171,7 +202,9 @@ export function CanvasStage({
       onDrop={handleDrop}
       className={`canvas-mat relative flex min-w-0 flex-col items-center justify-center ${
         image
-          ? 'shrink-0 border-b border-zinc-200 px-3 py-2.5 sm:px-5 sm:py-3 md:min-h-0 md:flex-1 md:border-b-0 md:p-5 lg:p-7'
+          ? `${
+              isCropping ? 'min-h-0 flex-1 border-b-0' : 'shrink-0 border-b'
+            } border-zinc-200 px-3 py-2 sm:px-5 sm:py-3 md:min-h-0 md:flex-1 md:border-b-0 md:p-5 lg:p-7`
           : 'min-h-[300px] flex-1 p-4 sm:p-6 lg:p-8'
       }`}
     >
@@ -257,148 +290,212 @@ export function CanvasStage({
       ) : (
         <div className="flex w-full min-w-0 max-w-4xl flex-col items-center gap-2 md:gap-3">
           <div
-            className={`relative flex w-full items-center justify-center overflow-hidden rounded-xl border bg-white p-2 shadow-sm transition md:p-3 ${
+            className={`w-full overflow-hidden rounded-xl border bg-white shadow-sm transition ${
               isDraggingFile
                 ? 'border-emerald-600 ring-4 ring-emerald-100'
                 : 'border-zinc-200'
             }`}
           >
-            <div
-              className={`relative inline-flex max-w-full items-center justify-center overflow-hidden rounded-lg ${canvasMaxHeightClass}`}
-            >
-              <canvas
-                ref={canvasRef}
-                className={`block w-auto max-w-full ${canvasMaxHeightClass}`}
-                aria-label={isCropping ? 'ID crop editor' : 'Watermarked ID preview'}
-              />
-
-              {isComparingOriginal && !isCropping && (
-                <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-zinc-900/85 px-2 py-0.5 text-[11px] font-medium text-white sm:top-3 sm:left-3 sm:px-2.5 sm:py-1 sm:text-xs">
-                  Original (unwatermarked)
-                </span>
-              )}
-
-              {isCropping && draftCrop && (
-                <CropOverlay crop={draftCrop} onChange={onDraftCropChange} />
-              )}
-
-              {showSplitOverlay && (
-                <div
-                  ref={splitOverlayRef}
-                  onPointerDown={handleSplitPointerDown}
-                  onPointerMove={handleSplitPointerMove}
-                  onPointerUp={handleSplitPointerEnd}
-                  onPointerCancel={handleSplitPointerEnd}
-                  className="absolute inset-0 cursor-ew-resize touch-none select-none"
-                >
-                  {splitPercent >= 16 && (
-                    <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-zinc-900/80 px-2 py-0.5 text-[11px] font-medium text-white sm:top-3 sm:left-3">
-                      Original
-                    </span>
-                  )}
-
-                  {splitPercent <= 84 && (
-                    <span className="pointer-events-none absolute top-2 right-2 rounded-md bg-zinc-900/80 px-2 py-0.5 text-[11px] font-medium text-white sm:top-3 sm:right-3">
-                      Watermarked
-                    </span>
-                  )}
-
-                  <div
-                    style={{ left: `${splitPercent}%` }}
-                    className="pointer-events-none absolute inset-y-0 -translate-x-1/2"
+            {/* Preview card header: metadata + Compare/Split (or Crop reset) outside the image */}
+            <div className="flex items-center justify-between gap-2 border-b border-zinc-100 px-2.5 py-1.5 text-xs sm:px-3">
+              {isCropping ? (
+                <>
+                  <div className="flex items-center gap-2">
+                    {draftDims && (
+                      <span className="font-mono tabular-nums text-zinc-700">
+                        {draftDims.width} × {draftDims.height} px
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!draftCrop || isFullFrameCrop(draftCrop)}
+                    onClick={onResetDraftCrop}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 disabled:cursor-not-allowed disabled:opacity-50 md:h-7"
                   >
-                    <div className="h-full w-0.5 bg-white shadow-[0_0_0_1px_rgba(24,24,27,0.45)]" />
-                    <div
-                      role="slider"
-                      tabIndex={0}
-                      aria-label="Comparison split position"
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={splitPercent}
-                      onKeyDown={handleSplitKeyDown}
-                      onPointerDown={(event) => event.stopPropagation()}
-                      className="pointer-events-auto absolute top-1/2 left-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-zinc-900 bg-white text-zinc-900 shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 sm:h-8 sm:w-8"
+                    <HugeiconsIcon icon={Refresh01Icon} size={13} strokeWidth={1.75} />
+                    <span>Full frame</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="flex min-w-0 items-center gap-2">
+                    {dims && (
+                      <span className="truncate font-mono tabular-nums text-zinc-600">
+                        {dims.width} × {dims.height} px
+                      </span>
+                    )}
+                    {image.isSample && (
+                      <span className="hidden rounded-md border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 text-[11px] font-medium text-zinc-700 sm:inline-flex">
+                        Sample
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onPointerDown={handleComparePointerDown}
+                      onPointerUp={handleComparePointerEnd}
+                      onPointerLeave={handleComparePointerLeave}
+                      onPointerCancel={handleComparePointerEnd}
+                      onLostPointerCapture={() => onCompareChange(false)}
+                      onContextMenu={(event) => event.preventDefault()}
+                      onKeyDown={(e) => {
+                        if (e.key === ' ' || e.key === 'Enter') {
+                          e.preventDefault();
+                          onCompareChange(true);
+                        }
+                      }}
+                      onKeyUp={() => onCompareChange(false)}
+                      onBlur={() => onCompareChange(false)}
+                      aria-label="Hold to compare original image"
+                      title="Press and hold to inspect original image"
+                      className={`inline-flex h-8 touch-none select-none items-center justify-center gap-1.5 rounded-lg border px-2.5 font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 md:h-7 ${
+                        isComparingOriginal
+                          ? 'border-zinc-900 bg-zinc-900 text-white'
+                          : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
+                      }`}
                     >
                       <HugeiconsIcon
-                        icon={ArrowLeftRightIcon}
+                        icon={ViewIcon}
+                        altIcon={ViewOffSlashIcon}
+                        showAlt={isComparingOriginal}
                         size={14}
-                        strokeWidth={1.85}
+                        strokeWidth={1.75}
                       />
+                      <span>Compare</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-pressed={isSplitCompare}
+                      onClick={onToggleSplitCompare}
+                      aria-label="Toggle draggable before/after split slider"
+                      title="Toggle draggable before/after split slider"
+                      className={`inline-flex h-8 select-none items-center justify-center gap-1.5 rounded-lg border px-2.5 font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 md:h-7 ${
+                        isSplitCompare
+                          ? 'border-zinc-900 bg-zinc-900 text-white'
+                          : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
+                      }`}
+                    >
+                      <HugeiconsIcon
+                        icon={SquareSplitHorizontalIcon}
+                        size={14}
+                        strokeWidth={1.75}
+                      />
+                      <span>Split</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="flex w-full items-center justify-center p-2 md:p-3">
+              <div
+                className={`relative inline-flex max-w-full items-center justify-center overflow-hidden rounded-lg ${canvasMaxHeightClass}`}
+              >
+                <canvas
+                  ref={canvasRef}
+                  className={`block w-auto max-w-full ${canvasMaxHeightClass}`}
+                  aria-label={isCropping ? 'ID crop editor' : 'Watermarked ID preview'}
+                />
+
+                {isComparingOriginal && !isCropping && (
+                  <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-zinc-900/85 px-2 py-0.5 text-[11px] font-medium text-white sm:top-3 sm:left-3 sm:px-2.5 sm:py-1 sm:text-xs">
+                    Original (unwatermarked)
+                  </span>
+                )}
+
+                {isCropping && draftCrop && (
+                  <CropOverlay crop={draftCrop} onChange={onDraftCropChange} />
+                )}
+
+                {showSplitOverlay && (
+                  <div
+                    ref={splitOverlayRef}
+                    onPointerDown={handleSplitPointerDown}
+                    onPointerMove={handleSplitPointerMove}
+                    onPointerUp={handleSplitPointerEnd}
+                    onPointerCancel={handleSplitPointerEnd}
+                    className="absolute inset-0 cursor-ew-resize touch-none select-none"
+                  >
+                    {splitPercent >= 16 && (
+                      <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-zinc-900/80 px-2 py-0.5 text-[11px] font-medium text-white sm:top-3 sm:left-3">
+                        Original
+                      </span>
+                    )}
+
+                    {splitPercent <= 84 && (
+                      <span className="pointer-events-none absolute top-2 right-2 rounded-md bg-zinc-900/80 px-2 py-0.5 text-[11px] font-medium text-white sm:top-3 sm:right-3">
+                        Watermarked
+                      </span>
+                    )}
+
+                    <div
+                      style={{ left: `${splitPercent}%` }}
+                      className="pointer-events-none absolute inset-y-0 -translate-x-1/2"
+                    >
+                      <div className="h-full w-0.5 bg-white shadow-[0_0_0_1px_rgba(24,24,27,0.45)]" />
+                      <div
+                        role="slider"
+                        tabIndex={0}
+                        aria-label="Comparison split position"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={splitPercent}
+                        onKeyDown={handleSplitKeyDown}
+                        className="pointer-events-auto absolute top-1/2 left-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-zinc-900 bg-white text-zinc-900 shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 sm:h-8 sm:w-8"
+                      >
+                        <HugeiconsIcon
+                          icon={ArrowLeftRightIcon}
+                          size={14}
+                          strokeWidth={1.85}
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
 
           {isCropping ? (
-            <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs sm:px-3 sm:py-2">
-              <div className="flex items-center gap-2">
-                {draftDims && (
-                  <span className="font-mono tabular-nums text-zinc-700">
-                    {draftDims.width} × {draftDims.height} px
-                  </span>
-                )}
-                <button
-                  type="button"
-                  disabled={!draftCrop || isFullFrameCrop(draftCrop)}
-                  onClick={onResetDraftCrop}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 disabled:cursor-not-allowed disabled:opacity-50 lg:h-auto lg:py-1.5"
-                >
-                  <HugeiconsIcon icon={Refresh01Icon} size={13} strokeWidth={1.75} />
-                  <span>Full frame</span>
-                </button>
-              </div>
+            <div className="hidden items-center gap-1.5 rounded-xl border border-zinc-200 bg-white p-1.5 text-xs shadow-xs md:flex">
+              <button
+                type="button"
+                onClick={onCancelCrop}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
+              >
+                <HugeiconsIcon icon={Cancel01Icon} size={14} strokeWidth={1.75} />
+                <span>Cancel</span>
+              </button>
 
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={onCancelCrop}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 lg:h-auto lg:py-1.5"
-                >
-                  <HugeiconsIcon icon={Cancel01Icon} size={14} strokeWidth={1.75} />
-                  <span>Cancel</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onApplyCrop}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 active:scale-[0.99] lg:h-auto lg:py-1.5"
-                >
-                  <HugeiconsIcon icon={Tick02Icon} size={14} strokeWidth={1.9} />
-                  <span>Apply crop</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={onApplyCrop}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 active:scale-[0.99]"
+              >
+                <HugeiconsIcon icon={Tick02Icon} size={14} strokeWidth={1.9} />
+                <span>Apply crop</span>
+              </button>
             </div>
           ) : (
-            <div className="flex w-full min-w-0 items-center justify-center rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs sm:px-3 sm:py-2 md:justify-between">
-              <div className="hidden items-center gap-2 md:flex">
-                {dims && (
-                  <span className="font-mono tabular-nums text-zinc-700">
-                    {dims.width} × {dims.height} px
-                  </span>
-                )}
-                {image.isSample && (
-                  <span className="rounded-md border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 text-[11px] font-medium text-zinc-700">
-                    Sample
-                  </span>
-                )}
-              </div>
-
-              <div className="flex min-w-0 items-center justify-center gap-1.5">
+            <div className="w-full rounded-xl border border-zinc-200 bg-white p-1.5 text-xs shadow-xs md:w-auto">
+              <div className="grid w-full min-w-0 grid-cols-3 gap-1.5 md:flex md:w-auto md:items-center">
                 <button
                   type="button"
                   onClick={onStartCrop}
                   aria-label="Crop image"
                   title="Crop unwanted edges"
-                  className={`inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-lg border px-2 font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 active:scale-[0.99] lg:h-auto lg:min-w-0 lg:px-2.5 lg:py-1.5 ${
+                  className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-3 font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 active:scale-[0.99] md:h-8 ${
                     image.crop
                       ? 'border-emerald-700 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
                       : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
                   }`}
                 >
                   <HugeiconsIcon icon={CropIcon} size={14} strokeWidth={1.75} />
-                  <span className="hidden lg:inline">Crop</span>
+                  <span>Crop</span>
                 </button>
 
                 <button
@@ -406,62 +503,10 @@ export function CanvasStage({
                   onClick={onRotate}
                   aria-label="Rotate 90 degrees clockwise"
                   title="Rotate 90 degrees clockwise"
-                  className="inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2 font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 active:scale-[0.99] lg:h-auto lg:min-w-0 lg:px-2.5 lg:py-1.5"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 active:scale-[0.99] md:h-8"
                 >
                   <HugeiconsIcon icon={RotateClockwiseIcon} size={14} strokeWidth={1.75} />
-                  <span className="hidden lg:inline">Rotate</span>
-                </button>
-
-                <button
-                  type="button"
-                  onPointerDown={() => onCompareChange(true)}
-                  onPointerUp={() => onCompareChange(false)}
-                  onPointerLeave={() => onCompareChange(false)}
-                  onPointerCancel={() => onCompareChange(false)}
-                  onKeyDown={(e) => {
-                    if (e.key === ' ' || e.key === 'Enter') {
-                      e.preventDefault();
-                      onCompareChange(true);
-                    }
-                  }}
-                  onKeyUp={() => onCompareChange(false)}
-                  onBlur={() => onCompareChange(false)}
-                  aria-label="Hold to compare original image"
-                  title="Press and hold to inspect original image"
-                  className={`inline-flex h-8 min-w-8 select-none items-center justify-center gap-1.5 rounded-lg border px-2 font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 lg:h-auto lg:min-w-0 lg:px-2.5 lg:py-1.5 ${
-                    isComparingOriginal
-                      ? 'border-zinc-900 bg-zinc-900 text-white'
-                      : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
-                  }`}
-                >
-                  <HugeiconsIcon
-                    icon={ViewIcon}
-                    altIcon={ViewOffSlashIcon}
-                    showAlt={isComparingOriginal}
-                    size={14}
-                    strokeWidth={1.75}
-                  />
-                  <span className="hidden lg:inline">Compare</span>
-                </button>
-
-                <button
-                  type="button"
-                  aria-pressed={isSplitCompare}
-                  onClick={onToggleSplitCompare}
-                  aria-label="Toggle draggable before/after split slider"
-                  title="Toggle draggable before/after split slider"
-                  className={`inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-lg border px-2 font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 lg:h-auto lg:min-w-0 lg:px-2.5 lg:py-1.5 ${
-                    isSplitCompare
-                      ? 'border-zinc-900 bg-zinc-900 text-white'
-                      : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
-                  }`}
-                >
-                  <HugeiconsIcon
-                    icon={SquareSplitHorizontalIcon}
-                    size={14}
-                    strokeWidth={1.75}
-                  />
-                  <span className="hidden lg:inline">Split</span>
+                  <span>Rotate</span>
                 </button>
 
                 <button
@@ -469,10 +514,10 @@ export function CanvasStage({
                   onClick={openPicker}
                   aria-label="Replace image"
                   title="Replace image"
-                  className="inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2 font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 active:scale-[0.99] lg:h-auto lg:min-w-0 lg:px-2.5 lg:py-1.5"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 active:scale-[0.99] md:h-8"
                 >
                   <HugeiconsIcon icon={ImageUpload01Icon} size={14} strokeWidth={1.75} />
-                  <span className="hidden lg:inline">Replace</span>
+                  <span>Replace</span>
                 </button>
               </div>
             </div>

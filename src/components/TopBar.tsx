@@ -3,7 +3,6 @@ import {
   Delete02Icon,
   GithubIcon,
   IdentityCardIcon,
-  SecurityCheckIcon,
 } from '@hugeicons/core-free-icons';
 import { ExportActions } from './ExportActions';
 
@@ -12,7 +11,6 @@ const GITHUB_REPO_URL = 'https://github.com/marsaariqi/id-watermark';
 interface TopBarProps {
   hasImage: boolean;
   isCropping: boolean;
-  isOffline: boolean;
   exportFormatLabel: string;
   isDownloading: boolean;
   isCopying: boolean;
@@ -25,7 +23,6 @@ interface TopBarProps {
 export function TopBar({
   hasImage,
   isCropping,
-  isOffline,
   exportFormatLabel,
   isDownloading,
   isCopying,
@@ -51,17 +48,6 @@ export function TopBar({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-        <div
-          className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800"
-          title="Images stay strictly in browser memory. Nothing is stored or uploaded."
-        >
-          <HugeiconsIcon icon={SecurityCheckIcon} size={14} strokeWidth={1.75} />
-          <span className="lg:hidden">{isOffline ? 'Offline' : 'Local only'}</span>
-          <span className="hidden lg:inline">
-            {isOffline ? 'Offline · Local only' : 'Local only · Zero upload'}
-          </span>
-        </div>
-
         <a
           href={GITHUB_REPO_URL}
           target="_blank"

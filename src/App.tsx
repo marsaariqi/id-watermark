@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Cancel01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
 import { TopBar } from './components/TopBar';
 import { CanvasStage } from './components/CanvasStage';
 import { InspectorRail } from './components/InspectorRail';
@@ -50,9 +52,6 @@ export function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
-  const [isOffline, setIsOffline] = useState<boolean>(() =>
-    typeof navigator !== 'undefined' ? !navigator.onLine : false,
-  );
 
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageRef = useRef<LoadedImage | null>(null);
@@ -93,17 +92,6 @@ export function App() {
     }
     return () => {
       active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    const handleOnline = () => setIsOffline(false);
-    const handleOffline = () => setIsOffline(true);
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
     };
   }, []);
 
@@ -373,21 +361,40 @@ export function App() {
     setIsCopying(true);
     setErrorMessage(null);
     try {
-      if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
-        throw new Error('Clipboard image copy is not supported in this browser.');
+      if (!window.isSecureContext) {
+        throw new Error(
+          'Clipboard image copy requires HTTPS or localhost. Use Download instead.',
+        );
       }
-      const pngBlob = await renderFullResolutionBlob('image/png', 100);
-      await navigator.clipboard.write([
-        new ClipboardItem({ 'image/png': pngBlob }),
-      ]);
+      if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+        throw new Error(
+          'Clipboard image copy is not supported in this browser. Use Download instead.',
+        );
+      }
+
+      // Start the clipboard write synchronously inside the click handler with a Blob
+      // promise so browsers preserve the user gesture and can show the permission prompt.
+      const pngBlobPromise = renderFullResolutionBlob('image/png', 100);
+      let item: ClipboardItem;
+      try {
+        item = new ClipboardItem({ 'image/png': pngBlobPromise });
+      } catch {
+        item = new ClipboardItem({ 'image/png': await pngBlobPromise });
+      }
+      await navigator.clipboard.write([item]);
       setCopiedState('copied');
       showToast('Copied watermarked image to clipboard');
     } catch (err) {
       setCopiedState('error');
+      const isPermissionError =
+        (err instanceof DOMException && err.name === 'NotAllowedError') ||
+        (err instanceof Error && /not allowed|permission|denied/i.test(err.message));
       setErrorMessage(
-        err instanceof Error
-          ? err.message
-          : 'Could not copy image to clipboard.',
+        isPermissionError
+          ? 'Clipboard access was blocked. Allow clipboard permission in your browser site settings, or use Download instead.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not copy image to clipboard. Use Download instead.',
       );
     } finally {
       setIsCopying(false);
@@ -410,7 +417,6 @@ export function App() {
       <TopBar
         hasImage={hasImage}
         isCropping={isCropping}
-        isOffline={isOffline}
         exportFormatLabel={activeFormatMeta.label}
         isDownloading={isDownloading}
         isCopying={isCopying}
@@ -451,6 +457,7 @@ export function App() {
         <InspectorRail
           config={config}
           hasImage={hasImage}
+          isCropping={isCropping}
           exportFormat={exportFormat}
           exportQuality={exportQuality}
           onChangeConfig={handleChangeConfig}
@@ -461,17 +468,39 @@ export function App() {
         />
       </main>
 
-      {hasImage && !isCropping && (
-        <footer className="shrink-0 border-t border-zinc-200 bg-white px-4 py-2.5 md:hidden">
-          <ExportActions
-            formatLabel={activeFormatMeta.label}
-            hasImage={hasImage}
-            isDownloading={isDownloading}
-            isCopying={isCopying}
-            copiedState={copiedState}
-            onDownload={() => void handleDownload()}
-            onCopyToClipboard={() => void handleCopyToClipboard()}
-          />
+      {hasImage && (
+        <footer className="shrink-0 border-t border-zinc-200 bg-white px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] md:hidden">
+          {isCropping ? (
+            <div className="grid w-full grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={handleCancelCrop}
+                className="col-span-1 inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 active:scale-[0.99]"
+              >
+                <HugeiconsIcon icon={Cancel01Icon} size={15} strokeWidth={1.85} />
+                <span>Cancel</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleApplyCrop}
+                className="col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 active:scale-[0.99]"
+              >
+                <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={2} />
+                <span>Apply crop</span>
+              </button>
+            </div>
+          ) : (
+            <ExportActions
+              formatLabel={activeFormatMeta.label}
+              hasImage={hasImage}
+              isDownloading={isDownloading}
+              isCopying={isCopying}
+              copiedState={copiedState}
+              onDownload={() => void handleDownload()}
+              onCopyToClipboard={() => void handleCopyToClipboard()}
+            />
+          )}
         </footer>
       )}
 

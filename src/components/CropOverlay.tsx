@@ -167,7 +167,7 @@ export function CropOverlay({ crop, onChange }: CropOverlayProps) {
             onPointerMove={handlePointerMove}
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
-            className={`absolute flex h-7 w-7 items-center justify-center ${handle.positionClass}`}
+            className={`absolute flex h-10 w-10 items-center justify-center md:h-7 md:w-7 ${handle.positionClass}`}
           >
             <span className={`pointer-events-none shadow-xs ${handle.visualClass}`} />
           </div>
